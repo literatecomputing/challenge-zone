@@ -1,0 +1,8 @@
+[
+ { "file": "balance-scale.json", "title": "Balance Scale",
+   "about": "18 questions. Weights on pegs: which way will the beam tip? Starts easy and builds up to the rule." },
+ { "file": "geometry-angles.json", "title": "Angles in Shapes",
+   "about": "15 questions with pictures. Find the missing angle in triangles, then four-, five- and six-sided shapes." },
+ { "file": "turkish-plurals.json", "title": "Turkish Plurals",
+   "about": "23 questions. Pick the plural of a Turkish word and work out when it is -ler and when it is -lar." }
+]

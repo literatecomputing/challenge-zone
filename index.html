@@ -14,7 +14,7 @@
   button.link { border: 0; background: none; padding: 0; margin: 0; color: #00c; text-decoration: underline; }
   label { display: block; margin: .6rem 0; }
   label.inline { display: inline-block; margin-right: 1rem; }
-  input[type=text], input[type=password], textarea { display: block; width: 100%; box-sizing: border-box; }
+  input[type=text], input[type=password], input[type=url], textarea { display: block; width: 100%; box-sizing: border-box; }
   fieldset { border: 0; border-top: 1px dotted #888; margin: 1rem 0; padding: .5rem 0; }
   legend { font-weight: bold; padding: 0 .5rem 0 0; }
   table { border-collapse: collapse; }
@@ -295,12 +295,13 @@ const scale = (legend, labels) => el('fieldset', {}, el('legend', {}, legend),
 function questionView() {
   const q = S.quiz.questions.find(x => x.id === view.id);
   if (!q) return gridView();
-  const res = resourcesOf(q), choices = choicesOf(q), teach = q.type !== 'beam';
+  const res = resourcesOf(q), choices = choicesOf(q), isBeam = q.type === 'beam';
+  const teach = !isBeam && !!String(q.billy || '').trim(); // no Billy answer = an ordinary multiple-choice question
   const stage = view.stage || (res.length ? 'intro' : 'answer');
   const to = (stage, extra) => go('q', { id: q.id, stage, ...extra });
   const head = teach
     ? [el('p', { class: 'pre' }, el('b', {}, 'Billy was asked: '), rich(q.prompt)), el('p', { class: 'pre' }, el('b', {}, 'Billy said: '), rich(q.billy))]
-    : [el('p', { class: 'pre' }, rich(q.prompt)), stage !== 'feedback' && beam(q)];
+    : [el('p', { class: 'pre' }, rich(q.prompt)), isBeam && stage !== 'feedback' && beam(q)];
 
   if (stage === 'intro') return el('div', {}, head,
     el('p', {}, teach ? 'Billy would like to know what you think. Are you ready to give Billy some advice, or would you like to look at the resources first?'
@@ -329,7 +330,7 @@ function questionView() {
       el('p', { class: row.correct ? 'good' : 'bad' }, row.correct ? (teach ? '✓ Great advice!' : '✓ Great job!') : (teach ? '✗ That advice will not help Billy.' : '✗ Not quite.')),
       el('p', {}, el('b', {}, 'You said: '), rich(row.value)),
       right && el('p', {}, el('b', {}, 'The correct answer is: '), rich(right.text)),
-      !teach && beam(q, beamAnswer(q)),
+      isBeam && beam(q, beamAnswer(q)),
       q.feedback && el('p', { class: 'pre' }, el('b', {}, 'Explanation: '), rich(q.feedback)),
       el('button', { type: 'button', onclick: () => go('grid') }, 'Ready for another question'),
       el('button', { type: 'button', onclick: () => to() }, 'Try this one again'));
@@ -341,7 +342,7 @@ function questionView() {
       await call('add', { row }); S.responses.push(row); to('feedback', { row });
     }); } },
     head,
-    el('fieldset', {}, el('legend', {}, teach ? 'What will you tell Billy?' : 'What will happen?'),
+    el('fieldset', {}, el('legend', {}, teach ? 'What will you tell Billy?' : isBeam ? 'What will happen?' : 'What do you think?'),
       choices.map((c, i) => el('label', {}, el('input', { type: 'radio', name: 'choice', value: i, required: true }), ' ', rich(c.text)))),
     q.explainPrompt && el('label', {}, el('b', {}, q.explainPrompt), el('textarea', { name: 'explanation', rows: 3, required: true, maxlength: 5000 })),
     scale('How sure are you?', ['Just guessing', 'Not very sure', 'Kind of sure', 'Pretty sure', 'Certain']),
@@ -375,11 +376,14 @@ function graphsView() {
   return out;
 }
 
+// Ready-made question sets. Anyone can add one by pull request: see samples/ in the repository.
+const SAMPLES = 'https://raw.githubusercontent.com/literatecomputing/challenge-zone/main/samples/';
+
 const FIELDS = [ // [key, label, element, only for this type]
   ['topic', 'Topic (questions with the same topic share a row in the grid)', 'input'],
   ['prompt', 'Question', 'textarea'],
-  ['billy', 'What Billy said', 'textarea', 'teach'],
-  ['choices', 'Advice choices, one per line. Start the correct one with *', 'textarea', 'teach'],
+  ['billy', 'What Billy said (leave blank for an ordinary multiple-choice question)', 'textarea', 'teach'],
+  ['choices', 'Choices, one per line. Start the correct one with *', 'textarea', 'teach'],
   ['left', 'Left side: how many weights on each peg, counting pegs from the middle (for example 0 3 0 0)', 'input', 'beam'],
   ['right', 'Right side: how many weights on each peg, counting pegs from the middle', 'input', 'beam'],
   ['explainPrompt', 'To ask students to explain their answer, type the request here (for example: Use math to explain your answer.)', 'input'],
@@ -416,7 +420,7 @@ function teacherView() {
   };
   const add = () => { const q = { id: 'q' + Date.now().toString(36), topic: qs.length ? qs[qs.length - 1].topic : 'Topic', type: 'teach', prompt: '' }; qs.push(q); view.open = q.id; render(); };
   const kind = q => el('label', {}, 'Kind of question', el('select', { onchange: e => { q.type = e.target.value; if (q.type === 'beam') { q.left = q.left || '0 0 0 0'; q.right = q.right || '0 0 0 0'; } view.open = q.id; render(); } },
-    el('option', { value: 'teach', selected: q.type !== 'beam' }, 'Teach Billy (Billy’s answer, and advice to choose from)'),
+    el('option', { value: 'teach', selected: q.type !== 'beam' }, 'Teach Billy, or multiple choice'),
     el('option', { value: 'beam', selected: q.type === 'beam' }, 'Balance scale (weights on pegs)')));
   const csvCell = v => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
   const cols = ['time', 'student', 'qid', 'kind', 'attempt', 'value', 'correct', 'rating', 'explanation'];
@@ -429,14 +433,11 @@ function teacherView() {
     for (const m of JSON.stringify(qs).matchAll(/\[image:(\w+)/g)) pics[m[1]] = await imageSrc(m[1]);
     saveFile('challenge-zone-questions.json', JSON.stringify({ title: draft.title, questions: qs, images: pics }, null, 1), 'application/json');
   });
-  const importQuiz = e => { const file = e.target.files[0]; if (file) act(async () => {
-    e.target.value = '';
-    let d;
-    try { d = JSON.parse(await file.text()); } catch (err) { d = null; }
+  const takeQuiz = async d => {
     if (!d || !Array.isArray(d.questions)) throw new Error('That is not a Challenge Zone questions file.');
     let text = JSON.stringify(d.questions.map(q => Object.fromEntries(Object.entries(q || {}).map(([k, v]) => [k, String(v ?? '')]))));
     for (const [old, data] of Object.entries(d.images || {})) { // pictures get new ids in this backend
-      if (!data || !/^\w+$/.test(old)) continue;
+      if (!/^\w+$/.test(old) || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(data)) continue; // real pictures only
       const { id } = await call('addImage', { data, password: S.password });
       images.set(id, Promise.resolve(data));
       text = text.replace(new RegExp('\\[image:' + old + '\\b', 'g'), '[image:' + id);
@@ -444,7 +445,18 @@ function teacherView() {
     draft.questions = JSON.parse(text);
     draft.title = String(d.title || draft.title);
     render(); say('Questions loaded. Look them over, then click Save all changes.', true);
+  };
+  const importQuiz = e => { const file = e.target.files[0]; if (file) act(async () => {
+    e.target.value = '';
+    let d;
+    try { d = JSON.parse(await file.text()); } catch (err) { d = null; }
+    await takeQuiz(d);
   }); };
+  const fetchJson = async url => {
+    try { const r = await fetch(url); if (r.ok) return await r.json(); } catch (err) { /* reported below */ }
+    throw new Error('Could not load ' + url);
+  };
+  const fromWeb = url => act(async () => takeQuiz(await fetchJson(url)));
 
   return el('div', {}, el('h2', {}, 'Teacher menu'),
     el('p', {}, `${S.responses.length} responses saved (${backend}). `,
@@ -456,7 +468,7 @@ function teacherView() {
     qs.map((q, i) => {
       const preview = el('div', {}, q.type === 'beam' && beam(q));
       return el('details', { class: 'qedit', open: view.open === q.id },
-        el('summary', {}, `${i + 1}. ${q.type === 'beam' ? 'Balance scale' : 'Teach Billy'} — ${q.topic}: ${String(q.prompt).slice(0, 60)}`),
+        el('summary', {}, `${i + 1}. ${q.type === 'beam' ? 'Balance scale' : q.billy ? 'Teach Billy' : 'Multiple choice'} — ${q.topic}: ${String(q.prompt).slice(0, 60)}`),
         kind(q),
         FIELDS.filter(f => !f[3] || f[3] === (q.type === 'beam' ? 'beam' : 'teach')).map(([key, label, tag]) => {
           const field = input(q, key, label, tag);
@@ -468,11 +480,19 @@ function teacherView() {
         el('button', { type: 'button', onclick: () => { qs.splice(i, 1); render(); } }, 'Delete this question'));
     }),
     el('p', {}, el('button', { type: 'button', onclick: add }, 'Add a question')),
+    el('h3', {}, 'Share or borrow questions'),
+    el('p', {}, 'Loading a set replaces the questions above. Nothing is stored until you click Save all changes.'),
     el('p', {}, el('button', { type: 'button', onclick: exportQuiz }, 'Save these questions to a file'),
-      el('label', { class: 'inline' }, ' Load questions from a file (replaces the questions above): ', el('input', { type: 'file', accept: '.json,application/json', onchange: importQuiz }))),
+      el('label', { class: 'inline' }, ' Load questions from a file: ', el('input', { type: 'file', accept: '.json,application/json', onchange: importQuiz }))),
+    view.samples
+      ? el('ul', {}, view.samples.map(x => el('li', {}, link(String(x.title), () => fromWeb(SAMPLES + String(x.file).replace(/[^\w.-]/g, ''))), ' — ' + x.about)))
+      : el('p', {}, el('button', { type: 'button', onclick: () => act(async () => { view.samples = await fetchJson(SAMPLES + 'index.json'); render(); }) }, 'Show ready-made question sets')),
+    el('form', { onsubmit: e => { e.preventDefault(); fromWeb(new FormData(e.target).get('url')); } },
+      el('label', {}, 'Or load questions from a web address', el('input', { type: 'url', name: 'url', required: true, placeholder: 'https://…' })),
+      el('button', {}, 'Load from that address')),
     el('p', {}, el('button', { type: 'button', onclick: () => act(async () => {
       const bad = qs.map((q, i) => q.type !== 'beam' && choicesOf(q).filter(c => c.correct).length !== 1 ? i + 1 : 0).filter(Boolean);
-      if (bad.length) throw new Error(`Mark exactly one advice choice with * in question ${bad.join(', ')}.`);
+      if (bad.length) throw new Error(`Mark exactly one choice with * in question ${bad.join(', ')}.`);
       await call('setQuiz', { quiz: draft, password: S.password });
       S.quiz = draft; draft = null; render(); say('Saved.', true);
     }) }, 'Save all changes'),

@@ -26,6 +26,24 @@ To share a set of questions, or move it from one way of running the app to anoth
 in the other place and click **Save all changes**. The file includes the pictures and the
 title, but not the student names or any responses.
 
+A question that is not a balance scale can leave *What Billy said* blank, which makes it an
+ordinary multiple-choice question.
+
+## Ready-made question sets
+
+The Teacher menu has **Show ready-made question sets**, which lists the sets in this
+repository's [`samples/`](samples) folder and loads one with a click. Each is built so that a
+learner who works through every question can discover the rule for themselves:
+
+- **Balance Scale** — which way will the beam tip?
+- **Angles in Shapes** — find the missing angle (with pictures)
+- **Turkish Plurals** — is it *-ler* or *-lar*?
+
+You can also load a set from any web address, for example one you keep in your own repository.
+
+To contribute a set: make it in the Teacher menu, click **Save these questions to a file**, add
+the file to `samples/`, add a line for it to `samples/index.json`, and open a pull request.
+
 ## Three ways to run it
 
 The whole app is `index.html`. Where the data goes depends on how you open it.
