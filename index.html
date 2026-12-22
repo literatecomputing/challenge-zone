@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Challenge Zone</title>
+<style>
+  body { font: 18px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 0 auto; padding: 1rem; color: #111; background: #fff; }
+  h1 { margin: 0; }
+  header, nav { border-bottom: 1px dotted #888; padding-bottom: .5rem; margin-bottom: 1rem; }
+  nav { border: 0; border-top: 1px dotted #888; padding-top: .5rem; margin-top: 2rem; }
+  button, input, textarea, select { font: inherit; }
+  button { padding: .4rem .8rem; margin: .2rem .2rem .2rem 0; cursor: pointer; }
+  button.link { border: 0; background: none; padding: 0; margin: 0; color: #00c; text-decoration: underline; }
+  label { display: block; margin: .6rem 0; }
+  label.inline { display: inline-block; margin-right: 1rem; }
+  input[type=text], input[type=password], textarea { display: block; width: 100%; box-sizing: border-box; }
+  fieldset { border: 0; border-top: 1px dotted #888; margin: 1rem 0; padding: .5rem 0; }
+  legend { font-weight: bold; padding: 0 .5rem 0 0; }
+  table { border-collapse: collapse; }
+  th, td { border: 1px dotted #888; padding: .4rem; text-align: center; }
+  .tile { width: 3.5rem; height: 3.5rem; font-size: 1.3rem; margin: 0; border: 4px solid #22c; background: #fff; }
+  .tile.correct { border-color: #060; background: #ccc; }
+  .tile.incorrect { border-color: #b00; background: #ccc; }
+  .key { display: inline-block; width: 1rem; height: 1rem; border: 3px solid; vertical-align: middle; margin: 0 .3rem 0 1rem; }
+  .msg { font-weight: bold; color: #b00; }
+  .msg.ok, .good { color: #060; }
+  .bad { color: #b00; }
+  .good, .bad { font-size: 1.3rem; font-weight: bold; }
+  .pre { white-space: pre-wrap; }
+  .qedit { border: 1px solid #888; padding: .5rem; margin: .5rem 0; }
+  svg { max-width: 100%; height: auto; display: block; margin: 1rem 0; }
+  small { color: #555; }
+  img { max-width: 100%; height: auto; display: block; margin: .5rem 0; }
+  .preview img { max-height: 5rem; display: inline-block; margin-right: .5rem; }
+  @media (prefers-reduced-motion: reduce) { svg g { transition: none !important; } }
+</style>
+</head>
+<body>
+<main id="app">Loading…</main>
+<script>
+'use strict';
+
+// ---------- sample quiz, shown until a teacher saves their own ----------
+const DEFAULT_QUIZ = {
+  title: 'Challenge Zone',
+  roster: '', // blank = students type their own name
+  questions: [
+    { id: 'b1', topic: 'Balance scale', type: 'beam', left: '0 3 0 0', right: '0 2 0 0',
+      prompt: 'What will happen when the supports are taken away?',
+      explainPrompt: 'Use math to explain your answer.',
+      feedback: 'Both stacks are on peg 2. Left: 3 × 2 = 6. Right: 2 × 2 = 4. The bigger number goes down.',
+      resources: 'How a balance works\nA weight pushes harder the farther it is from the middle.\nFor each side, multiply the number of weights by the peg number, counting pegs from the middle. Add them up if there is more than one stack.\nThe side with the bigger total goes down. If the totals are equal, it balances.' },
+    { id: 'b2', topic: 'Balance scale', type: 'beam', left: '0 0 2 0', right: '2 0 0 0',
+      prompt: 'What will happen when the supports are taken away?',
+      explainPrompt: 'Use math to explain your answer.',
+      feedback: 'Same number of weights, but different pegs. Left: 2 × 3 = 6. Right: 2 × 1 = 2.',
+      resources: '' },
+    { id: 'b3', topic: 'Balance scale', type: 'beam', left: '0 3 0 0', right: '0 0 2 0',
+      prompt: 'What will happen when the supports are taken away?',
+      explainPrompt: 'Use math to explain your answer.',
+      feedback: 'Left: 3 × 2 = 6. Right: 2 × 3 = 6. The totals are equal, so it balances.',
+      resources: '' },
+    { id: 'b4', topic: 'Balance scale', type: 'beam', left: '0 0 0 1', right: '3 0 0 0',
+      prompt: 'What will happen when the supports are taken away?',
+      explainPrompt: 'Use math to explain your answer.',
+      feedback: 'Left: 1 × 4 = 4. Right: 3 × 1 = 3. One weight far out beats three weights close in.',
+      resources: '' },
+    { id: 't1', topic: 'River life', type: 'teach',
+      prompt: 'Which types of macroinvertebrates are pollution tolerant?',
+      billy: 'The types that live under the pollution on the bottom of the river.',
+      choices: 'Good answer, Billy. The bottom of the river is the safest place.\n* It is not about where they live. Tolerant animals, like aquatic worms and leeches, can survive with very little oxygen.\nThe biggest macroinvertebrates are the tolerant ones.',
+      explainPrompt: '',
+      feedback: 'Pollution usually lowers the oxygen in the water. Tolerant animals are the ones that can get by on little oxygen.',
+      resources: 'Oxygen\nLike all animals, macroinvertebrates need oxygen to live. Pollution usually makes the amount of dissolved oxygen in a river go down. When that happens there is less oxygen for the macroinvertebrates.\n---\nMacroinvertebrates\nMacroinvertebrates are animals without backbones that are big enough to see without a microscope, such as insect larvae, snails and worms.\nMayfly and stonefly nymphs need lots of oxygen. Aquatic worms and leeches need very little.' },
+    { id: 't2', topic: 'River life', type: 'teach',
+      prompt: 'We found lots of mayfly and stonefly nymphs in our river sample. What does that tell us?',
+      billy: 'The river is polluted, because it is full of bugs.',
+      choices: '* Those animals cannot live in polluted water, so finding lots of them is a sign the river is healthy.\nRight, Billy. A clean river has no bugs in it.\nIt tells us nothing. Those animals live everywhere.',
+      explainPrompt: 'Why do you think so?',
+      feedback: 'Mayfly and stonefly nymphs are pollution intolerant. Scientists look for them as a sign of clean water.',
+      resources: '' },
+    { id: 't3', topic: 'River life', type: 'teach',
+      prompt: 'Why do fish sometimes die after a lot of algae grows in a river?',
+      billy: 'The algae drink up all the water.',
+      choices: 'The algae are poisonous to every kind of fish.\nBilly is right. Algae use up the water.\n* When the algae die, the bacteria that rot them use up the oxygen in the water, and the fish cannot breathe.',
+      explainPrompt: '',
+      feedback: 'Decomposition uses oxygen. A big die-off of algae can leave too little dissolved oxygen for fish.',
+      resources: '' },
+  ],
+};
+
+// ---------- tiny DOM helpers (textContent only, never innerHTML) ----------
+function build(e, attrs, kids) {
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'value') e.value = v;
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  e.append(...kids.flat().filter(k => k != null && k !== false && k !== ''));
+  return e;
+}
+const el = (tag, attrs = {}, ...kids) => build(document.createElement(tag), attrs, kids);
+const svg = (tag, attrs = {}, ...kids) => build(document.createElementNS('http://www.w3.org/2000/svg', tag), attrs, kids);
+const link = (text, onclick) => el('button', { type: 'button', class: 'link', onclick }, text);
+
+// ---------- question logic ----------
+const lines = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean);
+const nums = s => String(s || '').trim().split(/[\s,]+/).filter(Boolean).map(x => Math.max(0, Math.min(6, Math.floor(Number(x)) || 0)));
+const torque = a => a.reduce((t, n, i) => t + n * (i + 1), 0);
+function beamAnswer(q) {
+  const d = torque(nums(q.left)) - torque(nums(q.right));
+  return d > 0 ? 'left' : d < 0 ? 'right' : 'balance';
+}
+console.assert(beamAnswer({ left: '0 3', right: '0 0 2' }) === 'balance');
+console.assert(beamAnswer({ left: '0,0,0,1', right: '3' }) === 'left');
+console.assert(beamAnswer({ left: '', right: '1' }) === 'right');
+
+function choicesOf(q) {
+  if (q.type === 'beam') {
+    const a = beamAnswer(q);
+    return [['left', 'The left side will go down.'], ['balance', 'It will balance.'], ['right', 'The right side will go down.']]
+      .map(([v, text]) => ({ text, correct: v === a }));
+  }
+  return lines(q.choices).map(c => ({ text: c.replace(/^\*\s*/, ''), correct: c.startsWith('*') }));
+}
+const resourcesOf = q => String(q.resources || '').split(/^\s*-{3,}\s*$/m).map(b => b.trim()).filter(Boolean)
+  .map(b => ({ title: b.split('\n')[0], body: b.split('\n').slice(1).join('\n') }));
+
+function beam(q, tilt) { // tilt undefined = held level by supports
+  const L = nums(q.left), R = nums(q.right), n = Math.max(L.length, R.length, 1);
+  const gap = 40, cx = n * gap + 30, by = 170;
+  const g = svg('g', {}, svg('rect', { x: cx - n * gap - 20, y: by, width: 2 * (n * gap + 20), height: 10, fill: '#f60' }));
+  for (let i = 1; i <= n; i++) for (const [side, counts] of [[-1, L], [1, R]]) {
+    const x = cx + side * i * gap;
+    g.append(svg('rect', { x: x - 2, y: by - 150, width: 4, height: 150, fill: '#f60' }));
+    for (let j = 0; j < (counts[i - 1] || 0); j++)
+      g.append(svg('rect', { x: x - 11, y: by - 24 * (j + 1), width: 22, height: 22, fill: '#48f', stroke: '#124' }));
+  }
+  const say = (name, a) => name + ': ' + (a.map((c, i) => c ? `${c} on peg ${i + 1}` : '').filter(Boolean).join(', ') || 'nothing');
+  const out = svg('svg', { viewBox: `0 0 ${2 * cx} 250`, width: 2 * cx, role: 'img',
+    'aria-label': `Balance scale. ${say('Left side', L)}. ${say('Right side', R)}. Pegs are counted from the middle.` },
+    svg('polygon', { points: `${cx},${by + 10} ${cx - 25},${by + 70} ${cx + 25},${by + 70}`, fill: '#f60' }), g);
+  if (tilt === undefined) {
+    for (const side of [-1, 1]) out.append(svg('rect', { x: cx + side * (n * gap + 10) - 5, y: by + 10, width: 10, height: 60, fill: '#888' }));
+  } else {
+    g.style.transformOrigin = `${cx}px ${by + 10}px`;
+    g.style.transition = 'transform 1s';
+    const deg = { left: -7, right: 7, balance: 0 }[tilt];
+    requestAnimationFrame(() => requestAnimationFrame(() => { g.style.transform = `rotate(${deg}deg)`; }));
+  }
+  return out;
+}
+
+// ---------- storage backends: get / add / setQuiz ----------
+function store(k, v) { // this browser's storage. Reads never fail; a failed write is reported, not lost.
+  if (v === undefined) { try { return JSON.parse(localStorage.getItem('cz_' + k) || 'null'); } catch (e) { return null; } }
+  try { localStorage.setItem('cz_' + k, JSON.stringify(v)); }
+  catch (e) { throw new Error('This browser’s storage is full or blocked, so that was not saved.'); }
+}
+const remember = name => { try { store('student', name); } catch (e) { /* only a convenience */ } };
+async function localCall(op, a) {
+  if (op === 'get') return { quiz: store('quiz'), responses: store('responses') || [], teacher: true };
+  if (op === 'add') store('responses', (store('responses') || []).concat({ ...a.row, time: new Date().toISOString() }));
+  if (op === 'setQuiz') store('quiz', a.quiz);
+  if (op === 'clear') store('responses', []);
+  if (op === 'addImage') { const id = Math.random().toString(36).slice(2, 12); store('img_' + id, a.data); return { id }; }
+  if (op === 'image') return { data: store('img_' + a.id) };
+  return { ok: true };
+}
+let call, backend;
+async function connect() {
+  if (window.google && google.script) {
+    backend = 'Google Sheet';
+    call = (op, a) => new Promise((ok, no) => google.script.run.withSuccessHandler(s => ok(JSON.parse(s))).withFailureHandler(no).api(op, a));
+    return;
+  }
+  if (location.protocol.startsWith('http')) {
+    // A network error here is shown to the user rather than silently falling back to
+    // this browser's storage, so answers never go somewhere the teacher isn't looking.
+    const r = await fetch('api');
+    if (r.ok && (r.headers.get('content-type') || '').includes('json')) {
+      backend = 'server';
+      call = async (op, args) => {
+        const r = await fetch('api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op, args }) });
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || r.status);
+        return j;
+      };
+      return;
+    }
+  }
+  backend = 'this browser only';
+  call = localCall;
+}
+
+// ---------- pictures: [image:ID description] anywhere in a question's text ----------
+// ponytail: pictures travel as base64 inside JSON, fetched once each per page load.
+// Serve them as real files with cache headers if a quiz gets picture-heavy.
+const images = new Map();
+const imageSrc = id => images.get(id) || images.set(id, call('image', { id }).then(r => r.data)).get(id);
+function rich(text) {
+  return String(text || '').split(/(\[image:\w+[^\]]*\])/).map(part => {
+    const m = part.match(/^\[image:(\w+)\s*([^\]]*)\]$/);
+    if (!m) return part;
+    const img = el('img', { alt: m[2] });
+    imageSrc(m[1]).then(src => { if (src) img.src = src; }, () => {});
+    return img;
+  });
+}
+async function shrink(file) { // re-drawn on a canvas: at most 800px, and nothing but pixels survives
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 800 / Math.max(bmp.width, bmp.height));
+  const c = el('canvas', { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  for (const type of ['image/webp', 'image/jpeg']) {
+    const d = c.toDataURL(type, 0.8);
+    if (d.startsWith('data:' + type) && d.length <= 400000) return d;
+  }
+  throw new Error('That picture is too big. Try a smaller or simpler one.');
+}
+
+// ---------- state ----------
+// ponytail: questions (with answers) are sent to the browser and graded there, so a
+// curious student can find answers in dev tools. Grade in the backends if stakes rise.
+const S = { student: store('student') || '', password: '', quiz: DEFAULT_QUIZ, responses: [], teacher: false };
+let view = { name: 'grid' }, draft = null, busy = false;
+const msg = el('p', { class: 'msg', role: 'alert' });
+function say(text, ok) { msg.textContent = text; msg.classList.toggle('ok', !!ok); }
+
+async function refresh() {
+  const d = await call('get', { student: S.student, password: S.password });
+  S.quiz = d.quiz || DEFAULT_QUIZ;
+  S.teacher = !!d.teacher;
+  S.responses = d.responses.map(r => ({ ...r, attempt: Number(r.attempt), correct: Number(r.correct), rating: Number(r.rating) }));
+}
+async function act(fn) { // run a click handler; on failure keep the page (and the form) as it is
+  if (busy) return;
+  busy = true; say('');
+  try { await fn(); } catch (e) { say(e.message || String(e)); }
+  busy = false;
+}
+function go(name, extra) { say(''); view = { name, ...extra }; render(); window.scrollTo(0, 0); }
+const answers = () => S.responses.filter(r => r.kind === 'answer');
+const mine = qid => answers().filter(r => r.student === S.student && r.qid === qid);
+
+// ---------- views ----------
+function render() {
+  document.title = S.quiz.title;
+  const body = view.name === 'teacher' ? teacherView() : view.name === 'graphs' ? graphsView()
+    : !S.student ? loginView() : view.name === 'q' ? questionView() : gridView();
+  document.getElementById('app').replaceChildren(
+    el('header', {}, el('h1', {}, S.quiz.title),
+      S.student && el('p', {}, 'You are ', el('b', {}, S.student), ', right? ',
+        link('No, I’m not!', () => { S.student = ''; remember(''); go('grid'); }))),
+    msg, body,
+    el('nav', {}, link('Challenge Zone', () => go('grid')), ' | ', link('Class graphs', () => act(async () => { await refresh(); go('graphs'); })),
+      ' | ', link('Teacher menu', () => go('teacher')), el('small', {}, ` — saving to: ${backend}`)));
+}
+
+function loginView() {
+  const pick = name => act(async () => { S.student = name; remember(name); await refresh(); go('grid'); });
+  const names = lines(S.quiz.roster);
+  if (names.length) return el('div', {}, el('p', {}, 'Who are you?'), names.map(n => el('button', { type: 'button', onclick: () => pick(n) }, n)));
+  return el('form', { onsubmit: e => { e.preventDefault(); const n = new FormData(e.target).get('name').trim(); if (n) pick(n); } },
+    el('label', {}, 'What is your name?', el('input', { type: 'text', name: 'name', required: true, maxlength: 80, autocomplete: 'off' })),
+    el('button', {}, 'Start'));
+}
+
+function topicTable(cell, lastRow) { // one row per topic, one column per question number
+  const topics = [...new Set(S.quiz.questions.map(q => q.topic))];
+  const width = Math.max(0, ...topics.map(t => S.quiz.questions.filter(q => q.topic === t).length));
+  return el('table', {},
+    topics.map(t => el('tr', {}, el('th', { scope: 'row' }, t), S.quiz.questions.filter(q => q.topic === t).map((q, i) => el('td', {}, cell(q, i))))),
+    lastRow && el('tr', {}, el('th', { scope: 'row' }, 'Question number'), Array.from({ length: width }, (_, i) => el('td', {}, String(i + 1)))));
+}
+
+function gridView() {
+  return el('div', {},
+    el('p', {}, 'Pick questions in any order you want. You can come back and try a question again.'),
+    el('p', {}, el('span', { class: 'key', style: 'border-color:#22c' }), 'Untried',
+      el('span', { class: 'key', style: 'border-color:#060' }), '✓ Correct', el('span', { class: 'key', style: 'border-color:#b00' }), '✗ Incorrect'),
+    topicTable((q, i) => {
+      const last = mine(q.id).pop();
+      const state = !last ? 'untried' : last.correct ? 'correct' : 'incorrect';
+      return el('button', { type: 'button', class: 'tile ' + state, 'aria-label': `${q.topic} question ${i + 1}, ${state}`, onclick: () => go('q', { id: q.id }) },
+        !last ? (q.type === 'beam' ? '⚖' : '💬') : last.correct ? '✓' : '✗');
+    }, true));
+}
+
+const scale = (legend, labels) => el('fieldset', {}, el('legend', {}, legend),
+  labels.map((t, i) => el('label', { class: 'inline' }, el('input', { type: 'radio', name: 'rating', value: i + 1, required: true }), ' ' + t)));
+
+function questionView() {
+  const q = S.quiz.questions.find(x => x.id === view.id);
+  if (!q) return gridView();
+  const res = resourcesOf(q), choices = choicesOf(q), teach = q.type !== 'beam';
+  const stage = view.stage || (res.length ? 'intro' : 'answer');
+  const to = (stage, extra) => go('q', { id: q.id, stage, ...extra });
+  const head = teach
+    ? [el('p', { class: 'pre' }, el('b', {}, 'Billy was asked: '), rich(q.prompt)), el('p', { class: 'pre' }, el('b', {}, 'Billy said: '), rich(q.billy))]
+    : [el('p', { class: 'pre' }, rich(q.prompt)), stage !== 'feedback' && beam(q)];
+
+  if (stage === 'intro') return el('div', {}, head,
+    el('p', {}, teach ? 'Billy would like to know what you think. Are you ready to give Billy some advice, or would you like to look at the resources first?'
+      : 'Are you ready to answer, or would you like to look at the resources first?'),
+    el('button', { type: 'button', onclick: () => to('answer') }, teach ? 'I am ready to teach Billy' : 'I am ready to answer'),
+    el('button', { type: 'button', onclick: () => to('resources') }, 'I would like to see some resources'));
+
+  if (stage === 'resources') return el('div', {}, head, el('p', {}, 'Resources:'),
+    el('ul', {}, res.map((r, i) => el('li', {}, link(r.title, () => to('resource', { res: i }))))),
+    el('button', { type: 'button', onclick: () => to('answer') }, teach ? 'I am ready to teach Billy' : 'I am ready to answer'));
+
+  if (stage === 'resource') {
+    const r = res[view.res];
+    return el('form', { onsubmit: e => { e.preventDefault(); const rating = Number(new FormData(e.target).get('rating')); act(async () => {
+        const row = { student: S.student, qid: q.id, kind: 'rating', attempt: mine(q.id).length, value: r.title, correct: '', rating, explanation: '' };
+        await call('add', { row }); S.responses.push(row); to('resources');
+      }); } },
+      el('h2', {}, r.title), el('p', { class: 'pre' }, rich(r.body)),
+      scale('How much did this help?', ['No help', 'Not much help', 'A little help', 'Some help', 'A lot of help']),
+      el('button', {}, 'Send in my feedback and get back to my question'));
+  }
+
+  if (stage === 'feedback') {
+    const row = view.row, right = choices.find(c => c.correct);
+    return el('div', {}, head,
+      el('p', { class: row.correct ? 'good' : 'bad' }, row.correct ? (teach ? '✓ Great advice!' : '✓ Great job!') : (teach ? '✗ That advice will not help Billy.' : '✗ Not quite.')),
+      el('p', {}, el('b', {}, 'You said: '), rich(row.value)),
+      right && el('p', {}, el('b', {}, 'The correct answer is: '), rich(right.text)),
+      !teach && beam(q, beamAnswer(q)),
+      q.feedback && el('p', { class: 'pre' }, el('b', {}, 'Explanation: '), rich(q.feedback)),
+      el('button', { type: 'button', onclick: () => go('grid') }, 'Ready for another question'),
+      el('button', { type: 'button', onclick: () => to() }, 'Try this one again'));
+  }
+
+  return el('form', { onsubmit: e => { e.preventDefault(); const f = new FormData(e.target), c = choices[f.get('choice')]; act(async () => {
+      const row = { student: S.student, qid: q.id, kind: 'answer', attempt: mine(q.id).length, value: c.text,
+        correct: c.correct ? 1 : 0, rating: Number(f.get('rating')), explanation: f.get('explanation') || '' };
+      await call('add', { row }); S.responses.push(row); to('feedback', { row });
+    }); } },
+    head,
+    el('fieldset', {}, el('legend', {}, teach ? 'What will you tell Billy?' : 'What will happen?'),
+      choices.map((c, i) => el('label', {}, el('input', { type: 'radio', name: 'choice', value: i, required: true }), ' ', rich(c.text)))),
+    q.explainPrompt && el('label', {}, el('b', {}, q.explainPrompt), el('textarea', { name: 'explanation', rows: 3, required: true, maxlength: 5000 })),
+    scale('How sure are you?', ['Just guessing', 'Not very sure', 'Kind of sure', 'Pretty sure', 'Certain']),
+    el('button', {}, teach ? 'Give Billy my advice' : 'Send in my answer'),
+    res.length > 0 && el('button', { type: 'button', onclick: () => to('resources') }, 'See the resources'));
+}
+
+function graphsView() {
+  const ans = answers(), tries = Math.max(-1, ...ans.map(r => r.attempt)) + 1;
+  const out = el('div', {}, el('h2', {}, 'How the class is doing'));
+  if (!tries) out.append(el('p', {}, 'Nobody has answered a question yet.'));
+  for (let n = 0; n < tries; n++) out.append(
+    el('h3', {}, n ? `Try number ${n + 1}` : 'First try'),
+    topicTable(q => {
+      const rs = ans.filter(r => r.qid === q.id && r.attempt === n);
+      if (!rs.length) return '—';
+      const pct = Math.round(100 * rs.filter(r => r.correct).length / rs.length);
+      const conf = (rs.reduce((t, r) => t + r.rating, 0) / rs.length).toFixed(1);
+      return el('div', { style: `background:hsl(${pct * 1.2},70%,75%);padding:.3rem` }, `${pct}% correct`, el('br'), `${conf} sure`, el('br'), el('small', {}, `answered: ${rs.length}`));
+    }, true));
+  if (S.teacher && tries) {
+    const qs = S.quiz.questions, names = [...new Set([...lines(S.quiz.roster), ...ans.map(r => r.student)])].filter(Boolean);
+    out.append(el('h3', {}, 'Each student’s latest answer (and number of tries)'),
+      el('table', {},
+        el('tr', {}, el('th', {}, 'Student'), qs.map(q => el('th', {}, `${q.topic} ${qs.filter(x => x.topic === q.topic).indexOf(q) + 1}`))),
+        names.map(s => el('tr', {}, el('th', { scope: 'row' }, s), qs.map(q => {
+          const rs = ans.filter(r => r.student === s && r.qid === q.id);
+          return el('td', {}, rs.length ? `${rs[rs.length - 1].correct ? '✓' : '✗'} (${rs.length})` : '');
+        })))));
+  }
+  return out;
+}
+
+const FIELDS = [ // [key, label, element, only for this type]
+  ['topic', 'Topic (questions with the same topic share a row in the grid)', 'input'],
+  ['prompt', 'Question', 'textarea'],
+  ['billy', 'What Billy said', 'textarea', 'teach'],
+  ['choices', 'Advice choices, one per line. Start the correct one with *', 'textarea', 'teach'],
+  ['left', 'Left side: how many weights on each peg, counting pegs from the middle (for example 0 3 0 0)', 'input', 'beam'],
+  ['right', 'Right side: how many weights on each peg, counting pegs from the middle', 'input', 'beam'],
+  ['explainPrompt', 'To ask students to explain their answer, type the request here (for example: Use math to explain your answer.)', 'input'],
+  ['feedback', 'Explanation shown after they answer', 'textarea'],
+  ['resources', 'Resources students can read first. The first line of each is its title. Separate resources with a line containing only ---', 'textarea'],
+];
+
+function teacherView() {
+  if (!S.teacher) return el('form', { onsubmit: e => { e.preventDefault(); const pw = new FormData(e.target).get('pw'); act(async () => {
+      S.password = pw; await refresh();
+      if (!S.teacher) throw new Error('That is not the teacher password.');
+      render();
+    }); } },
+    el('label', {}, 'Teacher password', el('input', { type: 'password', name: 'pw', required: true })), el('button', {}, 'Open teacher menu'));
+
+  draft = draft || JSON.parse(JSON.stringify(S.quiz));
+  const qs = draft.questions;
+  const input = (obj, key, label, tag) => {
+    const preview = el('div', { class: 'preview' });
+    const show = () => preview.replaceChildren(...rich(obj[key]).filter(n => n.nodeType));
+    const box = el(tag, { type: tag === 'input' && 'text', rows: tag === 'textarea' && 4, value: obj[key] || '', oninput: e => { obj[key] = e.target.value; show(); } });
+    const upload = e => { const file = e.target.files[0]; if (file) act(async () => {
+      const data = await shrink(file);
+      const { id } = await call('addImage', { data, password: S.password });
+      images.set(id, Promise.resolve(data));
+      const at = box.selectionStart, token = `[image:${id} ${file.name.replace(/\.\w+$/, '').replace(/[\[\]]/g, '')}]`;
+      box.value = box.value.slice(0, at) + token + box.value.slice(at);
+      obj[key] = box.value; e.target.value = ''; show();
+    }); };
+    show();
+    return el('div', {}, el('label', {}, label, box),
+      tag === 'textarea' && el('label', {}, el('small', {}, 'Add a picture here (the words after the code describe it for students who cannot see it): '), el('input', { type: 'file', accept: 'image/*', onchange: upload })),
+      preview);
+  };
+  const add = () => { const q = { id: 'q' + Date.now().toString(36), topic: qs.length ? qs[qs.length - 1].topic : 'Topic', type: 'teach', prompt: '' }; qs.push(q); view.open = q.id; render(); };
+  const kind = q => el('label', {}, 'Kind of question', el('select', { onchange: e => { q.type = e.target.value; if (q.type === 'beam') { q.left = q.left || '0 0 0 0'; q.right = q.right || '0 0 0 0'; } view.open = q.id; render(); } },
+    el('option', { value: 'teach', selected: q.type !== 'beam' }, 'Teach Billy (Billy’s answer, and advice to choose from)'),
+    el('option', { value: 'beam', selected: q.type === 'beam' }, 'Balance scale (weights on pegs)')));
+  const csvCell = v => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
+  const cols = ['time', 'student', 'qid', 'kind', 'attempt', 'value', 'correct', 'rating', 'explanation'];
+  const download = () => {
+    const csv = [cols, ...S.responses.map(r => cols.map(c => r[c]))].map(r => r.map(csvCell).join(',')).join('\n');
+    el('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), download: 'challenge-zone-responses.csv' }).click();
+  };
+
+  return el('div', {}, el('h2', {}, 'Teacher menu'),
+    el('p', {}, `${S.responses.length} responses saved (${backend}). `,
+      backend !== 'Google Sheet' && el('button', { type: 'button', onclick: download }, 'Download responses (CSV)'),
+      backend === 'this browser only' && el('button', { type: 'button', onclick: () => { if (view.sure) act(async () => { await call('clear'); await refresh(); go('teacher'); say('Responses erased.', true); }); else { view.sure = true; say('This erases every response saved in this browser. Click again to confirm.'); } } }, 'Erase all responses')),
+    input(draft, 'title', 'Title', 'input'),
+    input(draft, 'roster', 'Student names, one per line (leave blank to let students type their own name)', 'textarea'),
+    el('h3', {}, 'Questions'),
+    qs.map((q, i) => {
+      const preview = el('div', {}, q.type === 'beam' && beam(q));
+      return el('details', { class: 'qedit', open: view.open === q.id },
+        el('summary', {}, `${i + 1}. ${q.type === 'beam' ? 'Balance scale' : 'Teach Billy'} — ${q.topic}: ${String(q.prompt).slice(0, 60)}`),
+        kind(q),
+        FIELDS.filter(f => !f[3] || f[3] === (q.type === 'beam' ? 'beam' : 'teach')).map(([key, label, tag]) => {
+          const field = input(q, key, label, tag);
+          if (key === 'left' || key === 'right') field.addEventListener('input', () => preview.replaceChildren(beam(q)));
+          return field;
+        }),
+        preview,
+        i > 0 && el('button', { type: 'button', onclick: () => { qs.splice(i - 1, 2, q, qs[i - 1]); view.open = q.id; render(); } }, 'Move up'),
+        el('button', { type: 'button', onclick: () => { qs.splice(i, 1); render(); } }, 'Delete this question'));
+    }),
+    el('p', {}, el('button', { type: 'button', onclick: add }, 'Add a question')),
+    el('p', {}, el('button', { type: 'button', onclick: () => act(async () => {
+      const bad = qs.map((q, i) => q.type !== 'beam' && choicesOf(q).filter(c => c.correct).length !== 1 ? i + 1 : 0).filter(Boolean);
+      if (bad.length) throw new Error(`Mark exactly one advice choice with * in question ${bad.join(', ')}.`);
+      await call('setQuiz', { quiz: draft, password: S.password });
+      S.quiz = draft; draft = null; render(); say('Saved.', true);
+    }) }, 'Save all changes'),
+    el('button', { type: 'button', onclick: () => { draft = null; go('teacher'); } }, 'Throw away my changes')));
+}
+
+connect().then(refresh).then(render, e => { document.getElementById('app').textContent = 'Could not load: ' + (e.message || e); });
+</script>
+</body>
+</html>
