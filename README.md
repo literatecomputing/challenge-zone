@@ -21,6 +21,11 @@ move the picture; the words after the id describe it for students who cannot see
 shrunk to 800 pixels before they are saved. (In the just-open-the-file version a browser holds
 only about a dozen pictures.)
 
+To share a set of questions, or move it from one way of running the app to another, use
+**Save these questions to a file** in the Teacher menu, then **Load questions from a file**
+in the other place and click **Save all changes**. The file includes the pictures and the
+title, but not the student names or any responses.
+
 ## Three ways to run it
 
 The whole app is `index.html`. Where the data goes depends on how you open it.

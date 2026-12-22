@@ -420,10 +420,31 @@ function teacherView() {
     el('option', { value: 'beam', selected: q.type === 'beam' }, 'Balance scale (weights on pegs)')));
   const csvCell = v => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
   const cols = ['time', 'student', 'qid', 'kind', 'attempt', 'value', 'correct', 'rating', 'explanation'];
-  const download = () => {
-    const csv = [cols, ...S.responses.map(r => cols.map(c => r[c]))].map(r => r.map(csvCell).join(',')).join('\n');
-    el('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), download: 'challenge-zone-responses.csv' }).click();
-  };
+  const saveFile = (name, text, type) => el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name }).click();
+  const download = () => saveFile('challenge-zone-responses.csv',
+    [cols, ...S.responses.map(r => cols.map(c => r[c]))].map(r => r.map(csvCell).join(',')).join('\n'), 'text/csv');
+  // The questions file carries its pictures with it, and leaves the student names behind.
+  const exportQuiz = () => act(async () => {
+    const pics = {};
+    for (const m of JSON.stringify(qs).matchAll(/\[image:(\w+)/g)) pics[m[1]] = await imageSrc(m[1]);
+    saveFile('challenge-zone-questions.json', JSON.stringify({ title: draft.title, questions: qs, images: pics }, null, 1), 'application/json');
+  });
+  const importQuiz = e => { const file = e.target.files[0]; if (file) act(async () => {
+    e.target.value = '';
+    let d;
+    try { d = JSON.parse(await file.text()); } catch (err) { d = null; }
+    if (!d || !Array.isArray(d.questions)) throw new Error('That is not a Challenge Zone questions file.');
+    let text = JSON.stringify(d.questions.map(q => Object.fromEntries(Object.entries(q || {}).map(([k, v]) => [k, String(v ?? '')]))));
+    for (const [old, data] of Object.entries(d.images || {})) { // pictures get new ids in this backend
+      if (!data || !/^\w+$/.test(old)) continue;
+      const { id } = await call('addImage', { data, password: S.password });
+      images.set(id, Promise.resolve(data));
+      text = text.replace(new RegExp('\\[image:' + old + '\\b', 'g'), '[image:' + id);
+    }
+    draft.questions = JSON.parse(text);
+    draft.title = String(d.title || draft.title);
+    render(); say('Questions loaded. Look them over, then click Save all changes.', true);
+  }); };
 
   return el('div', {}, el('h2', {}, 'Teacher menu'),
     el('p', {}, `${S.responses.length} responses saved (${backend}). `,
@@ -447,6 +468,8 @@ function teacherView() {
         el('button', { type: 'button', onclick: () => { qs.splice(i, 1); render(); } }, 'Delete this question'));
     }),
     el('p', {}, el('button', { type: 'button', onclick: add }, 'Add a question')),
+    el('p', {}, el('button', { type: 'button', onclick: exportQuiz }, 'Save these questions to a file'),
+      el('label', { class: 'inline' }, ' Load questions from a file (replaces the questions above): ', el('input', { type: 'file', accept: '.json,application/json', onchange: importQuiz }))),
     el('p', {}, el('button', { type: 'button', onclick: () => act(async () => {
       const bad = qs.map((q, i) => q.type !== 'beam' && choicesOf(q).filter(c => c.correct).length !== 1 ? i + 1 : 0).filter(Boolean);
       if (bad.length) throw new Error(`Mark exactly one advice choice with * in question ${bad.join(', ')}.`);
